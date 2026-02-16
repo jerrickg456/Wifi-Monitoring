@@ -1,0 +1,191 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'CloudWatch Monitoring & Alerts for Campus Wi-Fi Analytics'
+
+Resources:
+  # SNS Topic for Alerts
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: WiFiAnalytics-Alerts
+      Subscription:
+        - Endpoint: network-admin@university.edu
+          Protocol: email
+
+  # Lambda Error Rate Alarm
+  LambdaErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: WiFiAnalytics-Lambda-HighErrorRate
+      AlarmDescription: Alert when Lambda error rate exceeds 5 errors in 5 minutes
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Dimensions:
+        - Name: FunctionName
+          Value: WiFiAnalytics-MetricsCollector
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+
+  # Lambda Duration Alarm (chatbot timeout risk)
+  ChatbotDurationAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: WiFiAnalytics-Chatbot-HighLatency
+      AlarmDescription: Alert when chatbot Lambda duration exceeds 30 seconds
+      MetricName: Duration
+      Namespace: AWS/Lambda
+      Dimensions:
+        - Name: FunctionName
+          Value: WiFiAnalytics-Chatbot
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 30000
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref AlertTopic
+
+  # API Gateway 5xx Errors
+  APIGateway5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: WiFiAnalytics-API-5xxErrors
+      AlarmDescription: Alert on API Gateway 5xx errors
+      MetricName: 5XXError
+      Namespace: AWS/ApiGateway
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref AlertTopic
+
+  # Critical Anomaly Detection
+  CriticalAnomalyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: WiFiAnalytics-CriticalAnomaly
+      AlarmDescription: Critical network anomaly detected
+      MetricName: CriticalAnomalies
+      Namespace: WiFiAnalytics/Custom
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions:
+        - !Ref AlertTopic
+
+  # S3 Bucket Size Monitor
+  S3BucketSizeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: WiFiAnalytics-S3-HighUsage
+      AlarmDescription: S3 bucket approaching 900 GB quota
+      MetricName: BucketSizeBytes
+      Namespace: AWS/S3
+      Dimensions:
+        - Name: BucketName
+          Value: campus-wifi-analytics
+        - Name: StorageType
+          Value: StandardStorage
+      Statistic: Average
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: 900000000000
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Ref AlertTopic
+
+  # Lambda Throttling Alarm
+  LambdaThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: WiFiAnalytics-Lambda-Throttled
+      AlarmDescription: Lambda functions are being throttled
+      MetricName: Throttles
+      Namespace: AWS/Lambda
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions:
+        - !Ref AlertTopic
+
+  # CloudWatch Dashboard
+  WiFiAnalyticsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: WiFiAnalytics-Overview
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda Invocations",
+                "metrics": [
+                  ["AWS/Lambda", "Invocations", "FunctionName", "WiFiAnalytics-MetricsCollector"],
+                  ["AWS/Lambda", "Invocations", "FunctionName", "WiFiAnalytics-AnomalyDetector"],
+                  ["AWS/Lambda", "Invocations", "FunctionName", "WiFiAnalytics-Chatbot"]
+                ],
+                "period": 300,
+                "stat": "Sum"
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda Errors",
+                "metrics": [
+                  ["AWS/Lambda", "Errors", "FunctionName", "WiFiAnalytics-MetricsCollector"],
+                  ["AWS/Lambda", "Errors", "FunctionName", "WiFiAnalytics-AnomalyDetector"],
+                  ["AWS/Lambda", "Errors", "FunctionName", "WiFiAnalytics-Chatbot"]
+                ],
+                "period": 300,
+                "stat": "Sum"
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0, "y": 6, "width": 12, "height": 6,
+              "properties": {
+                "title": "API Gateway Requests",
+                "metrics": [
+                  ["AWS/ApiGateway", "Count", "ApiName", "WiFiAnalyticsAPI"],
+                  ["AWS/ApiGateway", "5XXError", "ApiName", "WiFiAnalyticsAPI"],
+                  ["AWS/ApiGateway", "4XXError", "ApiName", "WiFiAnalyticsAPI"]
+                ],
+                "period": 300,
+                "stat": "Sum"
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 6, "width": 12, "height": 6,
+              "properties": {
+                "title": "Critical Anomalies Detected",
+                "metrics": [
+                  ["WiFiAnalytics/Custom", "CriticalAnomalies"]
+                ],
+                "period": 300,
+                "stat": "Sum"
+              }
+            }
+          ]
+        }
+
+Outputs:
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+    Export:
+      Name: WiFiAnalyticsAlertTopicArn

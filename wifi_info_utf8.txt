@@ -1,0 +1,28 @@
+﻿
+There is 1 interface on the system: 
+
+    Name                   : Wi-Fi
+    Description            : MediaTek Wi-Fi 6E MT7922 (RZ616) 160MHz PCIe Adapter
+    GUID                   : 399244ae-40de-4f9a-a639-e04c19a464d0
+    Physical address       : 00:41:0e:e8:23:c9
+    Interface type         : Primary
+    State                  : connected
+    SSID                   : Gerard
+    AP BSSID               : b4:a7:c6:e8:c4:72
+    Band                   : 2.4 GHz
+    Channel                : 1
+    Connected Akm-cipher   : [ akm = 00-0f-ac:02, cipher =  00-0f-ac:04 ]
+    Network type           : Infrastructure
+    Radio type             : 802.11n
+    Authentication         : WPA2-Personal
+    Cipher                 : CCMP
+    Connection mode        : Auto Connect
+    Receive rate (Mbps)    : 144.4
+    Transmit rate (Mbps)   : 144.4
+    Signal                 : 79% 
+    Rssi                   : -62
+    Profile                : Gerard 
+    QoS MSCS Configured         : 0
+    QoS Map Configured          : 0
+    QoS Map Allowed by Policy   : 0
+

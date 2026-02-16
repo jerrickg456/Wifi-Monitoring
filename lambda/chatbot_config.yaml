@@ -1,0 +1,35 @@
+FunctionName: WiFiAnalyticsChatbot
+Runtime: python3.11
+Handler: chatbot.lambda_handler
+Timeout: 60
+MemorySize: 1024
+
+Environment:
+  Variables:
+    ANTHROPIC_API_KEY: '{{resolve:secretsmanager:anthropic-api-key}}'
+    METRICS_BUCKET: campus-wifi-analytics
+    ATHENA_OUTPUT_BUCKET: campus-wifi-analytics
+
+Policies:
+  - S3ReadPolicy:
+      BucketName: campus-wifi-analytics
+  - S3CrudPolicy:
+      BucketName: campus-wifi-analytics
+  - AthenaQueryPolicy:
+      WorkGroupName: primary
+  - Statement:
+      - Effect: Allow
+        Action:
+          - secretsmanager:GetSecretValue
+        Resource: 'arn:aws:secretsmanager:*:*:secret:anthropic-api-key*'
+
+Layers:
+  - arn:aws:lambda:us-east-1:ACCOUNT_ID:layer:anthropic-sdk:1
+
+Events:
+  ChatAPI:
+    Type: Api
+    Properties:
+      Path: /api/v1/chat
+      Method: POST
+      RestApiId: !Ref WiFiAnalyticsAPI

@@ -1,0 +1,137 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'API Gateway for Campus Wi-Fi Analytics'
+
+Resources:
+  WiFiAnalyticsAPI:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: WiFiAnalyticsAPI
+      Description: API for Campus Wi-Fi Analytics
+      EndpointConfiguration:
+        Types:
+          - REGIONAL
+
+  # /api resource
+  ApiResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ParentId: !GetAtt WiFiAnalyticsAPI.RootResourceId
+      PathPart: api
+
+  # /api/v1 resource
+  V1Resource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ParentId: !Ref ApiResource
+      PathPart: v1
+
+  # /api/v1/metrics resource
+  MetricsResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ParentId: !Ref V1Resource
+      PathPart: metrics
+
+  MetricsPostMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ResourceId: !Ref MetricsResource
+      HttpMethod: POST
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${MetricsCollectorFunction.Arn}/invocations'
+      RequestValidatorId: !Ref RequestValidator
+
+  MetricsGetMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ResourceId: !Ref MetricsResource
+      HttpMethod: GET
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${MetricsCollectorFunction.Arn}/invocations'
+
+  # /api/v1/chat resource
+  ChatResource:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ParentId: !Ref V1Resource
+      PathPart: chat
+
+  ChatPostMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ResourceId: !Ref ChatResource
+      HttpMethod: POST
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub 'arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ChatbotFunction.Arn}/invocations'
+
+  # CORS Options method
+  MetricsCorsMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ResourceId: !Ref MetricsResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE
+      Integration:
+        Type: MOCK
+        RequestTemplates:
+          application/json: '{"statusCode": 200}'
+        IntegrationResponses:
+          - StatusCode: 200
+            ResponseParameters:
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+      MethodResponses:
+        - StatusCode: 200
+          ResponseParameters:
+            method.response.header.Access-Control-Allow-Headers: true
+            method.response.header.Access-Control-Allow-Methods: true
+            method.response.header.Access-Control-Allow-Origin: true
+
+  RequestValidator:
+    Type: AWS::ApiGateway::RequestValidator
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      ValidateRequestBody: true
+      ValidateRequestParameters: true
+
+  UsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      UsagePlanName: WiFiAnalyticsUsagePlan
+      Throttle:
+        RateLimit: 1000
+        BurstLimit: 2000
+
+  # Deployment
+  ApiDeployment:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn:
+      - MetricsPostMethod
+      - ChatPostMethod
+    Properties:
+      RestApiId: !Ref WiFiAnalyticsAPI
+      StageName: prod
+
+Outputs:
+  ApiEndpoint:
+    Value: !Sub 'https://${WiFiAnalyticsAPI}.execute-api.${AWS::Region}.amazonaws.com/prod'
+    Export:
+      Name: WiFiAnalyticsApiEndpoint

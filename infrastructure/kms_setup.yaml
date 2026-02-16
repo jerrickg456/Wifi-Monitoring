@@ -1,0 +1,53 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'KMS Encryption for Campus Wi-Fi Analytics'
+
+Resources:
+  WiFiAnalyticsKMSKey:
+    Type: AWS::KMS::Key
+    Properties:
+      Description: Encryption key for Wi-Fi analytics data
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableIAMUserPermissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+
+          - Sid: AllowLambdaToUseKey
+            Effect: Allow
+            Principal:
+              AWS: !ImportValue LambdaExecutionRoleArn
+            Action:
+              - 'kms:Decrypt'
+              - 'kms:DescribeKey'
+              - 'kms:GenerateDataKey'
+            Resource: '*'
+
+          - Sid: AllowS3ToUseKey
+            Effect: Allow
+            Principal:
+              Service: s3.amazonaws.com
+            Action:
+              - 'kms:Decrypt'
+              - 'kms:GenerateDataKey'
+            Resource: '*'
+
+  WiFiAnalyticsKMSKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: alias/wifi-analytics
+      TargetKeyId: !Ref WiFiAnalyticsKMSKey
+
+Outputs:
+  KMSKeyId:
+    Value: !Ref WiFiAnalyticsKMSKey
+    Export:
+      Name: WiFiAnalyticsKMSKeyId
+  KMSKeyArn:
+    Value: !GetAtt WiFiAnalyticsKMSKey.Arn
+    Export:
+      Name: WiFiAnalyticsKMSKeyArn
